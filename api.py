@@ -29,7 +29,7 @@ app = FastAPI(title="Radar Empleos Multiusuario API", version="3.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -416,8 +416,8 @@ async def subir_cvs(
     if not supabase:
         raise HTTPException(status_code=500, detail="Supabase no configurado")
 
-    perfil_res = supabase.table("perfiles_usuario").select("*").eq("user_id", user_id).maybe_single().execute()
-    perfil_actual = perfil_res.data or {}
+    perfil_res = supabase.table("perfiles_usuario").select("*").eq("user_id", user_id).limit(1).execute()
+    perfil_actual = (perfil_res.data[0] if perfil_res and perfil_res.data else {})
     cvs_contenido = dict(perfil_actual.get("cvs_contenido") or {})
 
     subidos = []
