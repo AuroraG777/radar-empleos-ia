@@ -25,6 +25,12 @@ supabase_admin: Client | None = (
     else None
 )
 
+
+import os as _os
+_sb_url = _os.getenv("SUPABASE_URL") or _os.getenv("VITE_SUPABASE_URL")
+_sb_key = _os.getenv("SUPABASE_SERVICE_ROLE_KEY") or _os.getenv("SUPABASE_KEY") or _os.getenv("VITE_SUPABASE_ANON_KEY")
+supabase = create_client(_sb_url, _sb_key) if (_sb_url and _sb_key) else None
+
 app = FastAPI(title="Radar Empleos Multiusuario API", version="3.0.0")
 
 app.add_middleware(
