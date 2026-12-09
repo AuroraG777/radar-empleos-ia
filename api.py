@@ -452,12 +452,19 @@ async def subir_cvs(
         [f"=== CV: {nombre} ===\n{txt}" for nombre, txt in cvs_contenido.items()]
     )
 
-    supabase.table("perfiles_usuario").upsert({
-        "user_id": user_id,
-        "cvs_disponibles": lista_nombres,
-        "cvs_contenido": cvs_contenido,
-        "perfil_texto": texto_combinado[:18000]
-    }).execute()
+    try:
+        datos_cv = {
+            "cvs_disponibles": lista_nombres,
+            "cvs_contenido": cvs_contenido,
+            "perfil_texto": texto_combinado[:18000]
+        }
+        if perfil_actual:
+            supabase.table("perfiles_usuario").update(datos_cv).eq("user_id", user_id).execute()
+        else:
+            datos_cv["user_id"] = user_id
+            supabase.table("perfiles_usuario").insert(datos_cv).execute()
+    except Exception as db_err:
+        raise HTTPException(status_code=500, detail=f"Error guardando en Supabase: {str(db_err)}")
 
     return {
         "ok": True,
