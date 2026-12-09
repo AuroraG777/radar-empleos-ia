@@ -13,7 +13,7 @@ import {
 import { OfertaCard } from './components/OfertaCard';
 import type { Oferta } from './types/oferta';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
+const API_URL = (import.meta.env.VITE_API_URL?.trim() || "https://radar-empleos-api.onrender.com/api") || 'http://127.0.0.1:8000/api';
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
