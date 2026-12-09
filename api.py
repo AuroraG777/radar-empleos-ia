@@ -1,0 +1,319 @@
+import os
+import json
+import httpx
+from bs4 import BeautifulSoup
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from google import genai
+from google.genai import types
+from supabase import create_client, Client
+
+load_dotenv()
+
+SUPABASE_URL = os.getenv("SUPABASE_URL", "")
+SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY", "")
+
+supabase_admin: Client | None = (
+    create_client(SUPABASE_URL, SUPABASE_SECRET_KEY)
+    if SUPABASE_URL and SUPABASE_SECRET_KEY
+    else None
+)
+
+app = FastAPI(title="Radar Empleos Multiusuario API", version="3.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class ValidarKeyRequest(BaseModel):
+    gemini_api_key: str
+
+
+class BuscarUsuarioRequest(BaseModel):
+    user_id: str
+
+
+@app.get("/api/estado")
+def obtener_estado():
+    return {"ok": True, "supabase_conectado": supabase_admin is not None}
+
+
+@app.post("/api/validar-key")
+def validar_gemini_key(req: ValidarKeyRequest):
+    clave = req.gemini_api_key.strip()
+    if len(clave) < 20:
+        raise HTTPException(status_code=400, detail="La clave parece demasiado corta.")
+    try:
+        cliente = genai.Client(api_key=clave)
+        cliente.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents="Responde solo OK.",
+        )
+        return {"valida": True}
+    except Exception as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Clave inválida o sin cuota: {str(e)[:120]}",
+        )
+
+
+def buscar_en_getonbrd(limite_por_feed: int, headers: dict) -> list[dict]:
+    resultados: list[dict] = []
+    feeds = [
+        "https://www.getonbrd.com/jobs/programming.rss",
+        "https://www.getonbrd.com/jobs/sysadmin-devops-qa.rss",
+        "https://www.getonbrd.com/jobs/data-science-analytics.rss",
+        "https://www.getonbrd.com/jobs/innovation-agile.rss",
+    ]
+    for url_feed in feeds:
+        try:
+            resp = httpx.get(url_feed, headers=headers, timeout=12, follow_redirects=True)
+            soup = BeautifulSoup(resp.text, "xml")
+            for item in soup.find_all("item")[:limite_por_feed]:
+                resultados.append(
+                    {
+                        "titulo": f"[Get on Board] {item.title.text.strip()}" if item.title else "Sin título",
+                        "url": item.link.text.strip() if item.link else "",
+                        "descripcion": BeautifulSoup(
+                            item.description.text if item.description else "",
+                            "html.parser",
+                        ).get_text(" ", strip=True)[:3500],
+                    }
+                )
+        except Exception:
+            continue
+    return resultados
+
+
+def buscar_en_chiletrabajos(termino: str, limite: int, headers: dict) -> list[dict]:
+    resultados: list[dict] = []
+    url_busqueda = f"https://www.chiletrabajos.cl/encuentra-un-empleo?2={termino}"
+    try:
+        resp = httpx.get(url_busqueda, headers=headers, timeout=12, follow_redirects=True)
+        soup = BeautifulSoup(resp.text, "html.parser")
+        for link in soup.select("h2.title a")[:limite]:
+            href = link.get("href", "")
+            if not href.startswith("http"):
+                href = f"https://www.chiletrabajos.cl{href}"
+            titulo = link.get_text(strip=True)
+            try:
+                detalle = httpx.get(href, headers=headers, timeout=10, follow_redirects=True)
+                s_det = BeautifulSoup(detalle.text, "html.parser")
+                desc = s_det.get_text(" ", strip=True)[:3500]
+            except Exception:
+                desc = titulo
+            resultados.append(
+                {
+                    "titulo": f"[Chiletrabajos] {titulo}",
+                    "url": href,
+                    "descripcion": desc,
+                }
+            )
+    except Exception:
+        pass
+    return resultados
+
+
+def buscar_en_trabajando(termino: str, limite: int, headers: dict) -> list[dict]:
+    resultados: list[dict] = []
+    url = f"https://www.trabajando.cl/trabajo-empleo/{termino}"
+    try:
+        resp = httpx.get(url, headers=headers, timeout=12, follow_redirects=True)
+        soup = BeautifulSoup(resp.text, "html.parser")
+        for a in soup.select("a[href*='/empleo/']")[:limite]:
+            href = a.get("href", "")
+            if not href.startswith("http"):
+                href = f"https://www.trabajando.cl{href}"
+            titulo = a.get_text(" ", strip=True)
+            if len(titulo) < 6:
+                continue
+            resultados.append(
+                {
+                    "titulo": f"[Trabajando.cl] {titulo[:110]}",
+                    "url": href,
+                    "descripcion": titulo,
+                }
+            )
+    except Exception:
+        pass
+    return resultados
+
+
+def buscar_en_firstjob(termino: str, limite: int, headers: dict) -> list[dict]:
+    resultados: list[dict] = []
+    url = f"https://firstjob.me/ofertas?q={termino}"
+    try:
+        resp = httpx.get(url, headers=headers, timeout=12, follow_redirects=True)
+        soup = BeautifulSoup(resp.text, "html.parser")
+        for a in soup.select("a[href*='/oferta/']")[:limite]:
+            href = a.get("href", "")
+            if not href.startswith("http"):
+                href = f"https://firstjob.me{href}"
+            titulo = a.get_text(" ", strip=True)
+            if len(titulo) < 6:
+                continue
+            resultados.append(
+                {
+                    "titulo": f"[FirstJob] {titulo[:110]}",
+                    "url": href,
+                    "descripcion": titulo,
+                }
+            )
+    except Exception:
+        pass
+    return resultados
+
+
+def buscar_en_remotive(limite: int) -> list[dict]:
+    resultados: list[dict] = []
+    try:
+        resp = httpx.get(
+            "https://remotive.com/api/remote-jobs?category=software-dev&limit=10",
+            timeout=12,
+        )
+        data = resp.json()
+        for job in data.get("jobs", [])[:limite]:
+            desc = BeautifulSoup(job.get("description", ""), "html.parser").get_text(" ", strip=True)[:3500]
+            resultados.append(
+                {
+                    "titulo": f"[Remotive] {job.get('title')} - {job.get('company_name')}",
+                    "url": job.get("url", ""),
+                    "descripcion": f"Ubicación: {job.get('candidate_required_location')}. {desc}",
+                }
+            )
+    except Exception:
+        pass
+    return resultados
+
+
+def obtener_vacantes_por_rubro(rubro: str, limite: int = 25) -> list[dict]:
+    vacantes: list[dict] = []
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+    }
+
+    if rubro == "ti":
+        vacantes.extend(buscar_en_getonbrd(limite_por_feed=4, headers=headers))
+        vacantes.extend(buscar_en_remotive(limite=5))
+        vacantes.extend(buscar_en_firstjob("desarrollador", limite=5, headers=headers))
+        for kw in ["desarrollador+junior", "qa", "analista+programador"]:
+            vacantes.extend(buscar_en_chiletrabajos(kw, limite=4, headers=headers))
+        vacantes.extend(buscar_en_trabajando("desarrollador", limite=5, headers=headers))
+    elif rubro == "contabilidad":
+        for kw in ["contabilidad", "contador+auditor", "analista+contable"]:
+            vacantes.extend(buscar_en_chiletrabajos(kw, limite=6, headers=headers))
+        vacantes.extend(buscar_en_trabajando("contabilidad", limite=6, headers=headers))
+        vacantes.extend(buscar_en_firstjob("contabilidad", limite=5, headers=headers))
+    else:
+        vacantes.extend(buscar_en_chiletrabajos("administrativo", limite=8, headers=headers))
+        vacantes.extend(buscar_en_trabajando("administracion", limite=6, headers=headers))
+        vacantes.extend(buscar_en_firstjob("administracion", limite=5, headers=headers))
+
+    unicas: dict[str, dict] = {}
+    for v in vacantes:
+        if v.get("url") and v["url"] not in unicas:
+            unicas[v["url"]] = v
+    return list(unicas.values())[:limite]
+
+
+def evaluar_con_gemini_usuario(api_key: str, perfil: dict, vacante: dict) -> dict | None:
+    cliente = genai.Client(api_key=api_key)
+    prompt = f"""
+Evalúa si esta oferta laboral encaja con el perfil del candidato.
+Responde ÚNICAMENTE con un JSON válido con estas claves exactas:
+- "score": entero de 0 a 100
+- "decision": "PRIORIDAD" (si score >= 75), "SECUNDARIO" (si score 50-74) o "DESCARTAR" (si < 50)
+- "cv_recomendado": "fullstack" | "qa_datos" | "funcional" | "principal"
+- "modalidad": string corto (ej. "Remoto", "Híbrido Santiago", "Presencial")
+- "pros": lista de máximo 3 strings cortos con puntos a favor
+- "alertas": lista de máximo 2 strings cortos con riesgos o requisitos faltantes
+
+PERFIL DEL CANDIDATO (Rubro: {perfil.get('rubro')}):
+{perfil.get('perfil_texto')}
+Renta líquida esperada: {perfil.get('renta_liquida_clp') or 'No especificada'}
+
+OFERTA:
+Título: {vacante['titulo']}
+Descripción: {vacante['descripcion']}
+"""
+    try:
+        resp = cliente.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.2,
+            ),
+        )
+        return json.loads(resp.text)
+    except Exception as e:
+        print(f"Error Gemini evaluando {vacante['titulo']}: {e}")
+        return None
+
+
+@app.post("/api/buscar-usuario")
+def buscar_para_usuario(req: BuscarUsuarioRequest):
+    if not supabase_admin:
+        raise HTTPException(status_code=500, detail="Falta configurar SUPABASE_SECRET_KEY en .env")
+
+    perfil_res = (
+        supabase_admin.table("perfiles_usuario")
+        .select("*")
+        .eq("user_id", req.user_id)
+        .maybe_single()
+        .execute()
+    )
+    perfil = perfil_res.data
+    if not perfil or not perfil.get("gemini_api_key"):
+        raise HTTPException(status_code=400, detail="Perfil incompleto o sin API key de Gemini")
+
+    existentes_res = (
+        supabase_admin.table("ofertas_usuario")
+        .select("url")
+        .eq("user_id", req.user_id)
+        .execute()
+    )
+    urls_vistas = {row["url"] for row in (existentes_res.data or [])}
+
+    vacantes = obtener_vacantes_por_rubro(perfil.get("rubro", "ti"), limite=25)
+    nuevas_guardadas = 0
+    analizadas = 0
+
+    for vac in vacantes:
+        if vac["url"] in urls_vistas:
+            continue
+        analizadas += 1
+        evaluacion = evaluar_con_gemini_usuario(perfil["gemini_api_key"], perfil, vac)
+        if not evaluacion or evaluacion.get("score", 0) < 50:
+            continue
+
+        fila = {
+            "user_id": req.user_id,
+            "titulo": vac["titulo"],
+            "url": vac["url"],
+            "score": int(evaluacion.get("score", 55)),
+            "decision": evaluacion.get("decision", "SECUNDARIO"),
+            "cv_recomendado": evaluacion.get("cv_recomendado", "principal"),
+            "modalidad": evaluacion.get("modalidad", "No especificada"),
+            "pros": evaluacion.get("pros", []),
+            "alertas": evaluacion.get("alertas", []),
+            "postulada": False,
+        }
+        supabase_admin.table("ofertas_usuario").upsert(
+            fila, on_conflict="user_id,url"
+        ).execute()
+        nuevas_guardadas += 1
+
+    print(f"Búsqueda multi-portal: {analizadas} analizadas, {nuevas_guardadas} guardadas.")
+    return {
+        "ok": True,
+        "analizadas": analizadas,
+        "nuevas_encontradas": nuevas_guardadas,
+    }

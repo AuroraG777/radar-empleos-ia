@@ -1,0 +1,33 @@
+=== IDENTIDAD Y CONTACTO ===
+Nombre completo: Aurora Alejandra González Canales
+Correo electrónico: aurora.gc1994@gmail.com
+Teléfono: +56982571841
+Ubicación: Santiago Centro, Región Metropolitana, Chile
+Idiomas: Español (nativo), Inglés (fluido - lectura técnica, escritura y conversación)
+GitHub: https://github.com/AuroraG777
+
+=== FORMACIÓN ACADÉMICA ===
+- Analista Programador, Duoc UC (Sede Padre Alonso de Ovalle). Titulada en julio de 2026, ranking 10° de 48 egresados de su generación (incluyendo formación en Machine Learning y desarrollo móvil).
+- Estudios previos en Administración Financiera (aporta visión de negocio, procesos y métricas).
+
+=== STACK TÉCNICO Y HERRAMIENTAS ===
+- Front-End: JavaScript (ES6+), TypeScript, React, Next.js, Vue 3, HTML5, CSS3, Tailwind CSS, Vite.
+- Back-End, Móvil y Bases de Datos: Python, Java, Kotlin (nociones académicas), Node.js, SQL, Supabase (PostgreSQL, Auth, RLS), MongoDB.
+- QA, APIs y Flujo de Trabajo: Postman (pruebas de endpoints), Jira (gestión ágil e incidencias), Git / GitHub, despliegue en Vercel.
+
+=== EXPERIENCIA Y PROYECTOS DESTACADOS ===
+1. Pasantía en Documentación Técnica — Nextdatium: Levantamiento, estructuración y redacción de documentación técnica de software y flujos operativos.
+2. Proyecto de Título "Ley Data" (Duoc UC): Desarrollo de la arquitectura Front-End e integración completa con el Back-End y base de datos, asegurando flujos limpios de consulta y validación de datos.
+3. Metro App & Gestión Operativa: Desarrollo de herramienta web de apoyo logístico y gestión de entregas en React y Supabase.
+4. Automatización de Documentos en Python: Script de procesamiento batch con PyMuPDF y python-pptx para convertir documentos PDF en presentaciones editables.
+
+=== ROLES OBJETIVO ===
+- Desarrolladora Front-End Junior / Full-Stack Junior (React, TypeScript, Next.js, Vue, Python).
+- QA Automation / QA Manual Junior / Soporte Técnico Aplicaciones.
+- Analista Funcional Junior / Product Owner Junior / Implementación TI.
+
+=== REGLAS ESTRICTAS DE EVALUACIÓN DE OFERTAS ===
+1. NIVEL: Solo roles Junior, Trainee, Recién Titulado o que pidan entre 0 y 2 años de experiencia. Penalizar fuertemente si exigen 3 o más años de experiencia comprobable, roles Semi-Senior, Senior o Tech Lead.
+2. MODALIDAD Y UBICACIÓN: Remoto (Chile o LATAM) o Híbrido en Santiago de Chile. Descartar ofertas 100% presenciales fuera de Santiago o que exijan traslado.
+3. HORARIO: Horario administrativo / oficina estándar. Descartar turnos rotativos, turnos nocturnos o trabajo habitual en fines de semana.
+4. AFINIDAD DE STACK: Priorizar ofertas que usen tecnologías de su stack principal (React, TypeScript, JS, Python, SQL, Supabase, QA/Postman/Jira) o metodologías ágiles. Evaluar de forma neutra ofertas Junior que incluyan Kotlin/Android como parte del rol, y descartar únicamente ofertas centradas exclusivamente en stacks muy lejanos a su formación (ej. PHP legado, .NET antiguo, C++, SAP ABAP o iOS Swift).

@@ -1,0 +1,16 @@
+venv/
+.venv/
+.env
+frontend/.env
+frontend/.env.*
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.app.json
+!tsconfig.node.json
+__pycache__/
+*.pyc
+frontend/node_modules/
+frontend/dist/
+.DS_Store
