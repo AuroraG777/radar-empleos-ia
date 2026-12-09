@@ -1,3 +1,4 @@
+import { supabase } from '../lib/supabase';
 import { useState } from 'react';
 import { KeyRound, ExternalLink, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
 
@@ -36,7 +37,41 @@ export function OnboardingForm({ email, nombreInicial, onGuardarPerfil }: Onboar
   const [rubro, setRubro] = useState<'ti' | 'contabilidad' | 'general'>('ti');
   const [renta, setRenta] = useState('');
   const [perfilTexto, setPerfilTexto] = useState('');
-  const [cvsDisponibles, setCvsDisponibles] = useState('fullstack.pdf, qa_datos.pdf, funcional.pdf');
+  const [cvsDisponibles, setCvsDisponibles] = useState('');
+  const [subiendoPdf, setSubiendoPdf] = useState(false);
+  const [mensajePdf, setMensajePdf] = useState<string | null>(null);
+
+  async function subirPDFs(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setSubiendoPdf(true);
+    setMensajePdf(null);
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      const uid = authData?.user?.id;
+      if (!uid) throw new Error('Inicia sesión nuevamente para subir PDFs.');
+
+      const formData = new FormData();
+      formData.append('user_id', uid);
+      Array.from(files).forEach((file) => formData.append('archivos', file));
+
+      const res = await fetch(`${API_URL}/subir-cvs`, {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Error al subir los PDFs');
+
+      setCvsDisponibles((data.archivos || []).join(', '));
+      if (!perfilTexto.trim()) {
+        setPerfilTexto(`CVs cargados en PDF: ${(data.archivos || []).join(', ')}`);
+      }
+      setMensajePdf(`✓ Cargados: ${(data.archivos || []).join(', ')}`);
+    } catch (err: any) {
+      setMensajePdf(`Error: ${err.message}`);
+    } finally {
+      setSubiendoPdf(false);
+    }
+  }
   const [apiKey, setApiKey] = useState('');
 
   const [probandoKey, setProbandoKey] = useState(false);
@@ -227,7 +262,31 @@ export function OnboardingForm({ email, nombreInicial, onGuardarPerfil }: Onboar
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Tu experiencia, herramientas y lo que buscas (o excluyes) *
             </label>
-            <div className="space-y-1.5">
+            <div className="space-y-2 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 p-4">
+            <label className="block text-sm font-semibold text-slate-800">
+              Sube tus CVs en PDF (puedes seleccionar uno o varios)
+            </label>
+            <input
+              type="file"
+              accept=".pdf,application/pdf"
+              multiple
+              disabled={subiendoPdf}
+              onChange={(e) => subirPDFs(e.target.files)}
+              className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-indigo-700"
+            />
+            <p className="text-xs text-slate-500">
+              {subiendoPdf
+                ? 'Extrayendo texto de tus PDFs...'
+                : 'La IA leerá el contenido completo de cada PDF para elegir el mejor y adaptarlo a cada oferta.'}
+            </p>
+            {mensajePdf && (
+              <p className={`text-xs font-medium ${mensajePdf.startsWith('Error') ? 'text-red-600' : 'text-emerald-700'}`}>
+                {mensajePdf}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">
               Nombres de tus archivos CV (separados por coma)
             </label>

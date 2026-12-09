@@ -1,3 +1,6 @@
+from fastapi import UploadFile, File, Form
+from pypdf import PdfReader
+import io
 import os
 import json
 import httpx
@@ -403,3 +406,61 @@ Responde en JSON estricto con esta estructura exacta (en el idioma de la oferta,
         return json.loads(resp.text)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error generando adaptación con Gemini: {str(e)}")
+
+
+@app.post("/api/subir-cvs")
+async def subir_cvs(
+    user_id: str = Form(...),
+    archivos: list[UploadFile] = File(...)
+):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Supabase no configurado")
+
+    perfil_res = supabase.table("perfiles_usuario").select("*").eq("user_id", user_id).maybe_single().execute()
+    perfil_actual = perfil_res.data or {}
+    cvs_contenido = dict(perfil_actual.get("cvs_contenido") or {})
+
+    subidos = []
+    for archivo in archivos:
+        if not archivo.filename or not archivo.filename.lower().endswith(".pdf"):
+            continue
+        contenido_bytes = await archivo.read()
+        reader = PdfReader(io.BytesIO(contenido_bytes))
+        texto_paginas = [page.extract_text() or "" for page in reader.pages]
+        texto_limpio = "\n".join(texto_paginas).strip()
+
+        nombre_archivo = archivo.filename.strip()
+        cvs_contenido[nombre_archivo] = texto_limpio
+        subidos.append(nombre_archivo)
+
+        # Guardar copia del PDF en Supabase Storage
+        try:
+            ruta_storage = f"{user_id}/{nombre_archivo}"
+            supabase.storage.from_("cvs").upload(
+                path=ruta_storage,
+                file=contenido_bytes,
+                file_options={"content-type": "application/pdf", "upsert": "true"}
+            )
+        except Exception:
+            pass
+
+    if not subidos:
+        raise HTTPException(status_code=400, detail="Selecciona al menos un archivo .pdf válido")
+
+    lista_nombres = ", ".join(cvs_contenido.keys())
+    texto_combinado = "\n\n---\n\n".join(
+        [f"=== CV: {nombre} ===\n{txt}" for nombre, txt in cvs_contenido.items()]
+    )
+
+    supabase.table("perfiles_usuario").upsert({
+        "user_id": user_id,
+        "cvs_disponibles": lista_nombres,
+        "cvs_contenido": cvs_contenido,
+        "perfil_texto": texto_combinado[:18000]
+    }).execute()
+
+    return {
+        "ok": True,
+        "archivos": list(cvs_contenido.keys()),
+        "mensaje": f"Se procesaron {len(subidos)} PDF(s) correctamente"
+    }
