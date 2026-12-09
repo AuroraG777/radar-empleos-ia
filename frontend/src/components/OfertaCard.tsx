@@ -1,3 +1,7 @@
+import { useState, useEffect } from 'react';
+import { Sparkles } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { AdaptarCVModal } from './AdaptarCVModal';
 import {
   Bot,
   CheckCircle2,
@@ -32,6 +36,14 @@ export function OfertaCard({
   onDescartar,
 }: OfertaCardProps) {
   const esPrioridad = oferta.decision === 'PRIORIDAD';
+  const [mostrarModalCV, setMostrarModalCV] = useState(false);
+  const [userId, setUserId] = useState('');
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      if (data?.user?.id) setUserId(data.user.id);
+    });
+  }, []);
   const abriendoBot = postulandoUrl === oferta.url;
 
   return (
@@ -162,6 +174,31 @@ export function OfertaCard({
           </button>
         </div>
       </div>
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
+        <button
+          type="button"
+          onClick={() => setMostrarModalCV(true)}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Adaptar CV y respuestas con IA
+        </button>
+      </div>
+
+      {mostrarModalCV && userId && (
+        <AdaptarCVModal
+          oferta={{
+            titulo: oferta.titulo,
+            empresa: (oferta as any).empresa || '',
+            modalidad: oferta.modalidad,
+            descripcion: (oferta as any).descripcion || '',
+            puntos_favor: (oferta as any).puntos_favor || (oferta as any).pros || [],
+            alertas: oferta.alertas,
+          }}
+          userId={userId}
+          onClose={() => setMostrarModalCV(false)}
+        />
+      )}
     </article>
   );
 }

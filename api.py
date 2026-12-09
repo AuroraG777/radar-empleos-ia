@@ -317,3 +317,89 @@ def buscar_para_usuario(req: BuscarUsuarioRequest):
         "analizadas": analizadas,
         "nuevas_encontradas": nuevas_guardadas,
     }
+
+
+class AdaptarCVRequest(BaseModel):
+    user_id: str
+    oferta_titulo: str
+    oferta_empresa: str = ""
+    oferta_descripcion: str = ""
+    oferta_modalidad: str = ""
+    puntos_favor: list[str] = []
+    alertas: list[str] = []
+
+@app.post("/api/adaptar-cv")
+async def adaptar_cv(req: AdaptarCVRequest):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Supabase no configurado")
+
+    perfil_res = supabase.table("perfiles_usuario").select("*").eq("user_id", req.user_id).single().execute()
+    perfil = perfil_res.data
+    if not perfil:
+        raise HTTPException(status_code=404, detail="Perfil de usuario no encontrado")
+
+    api_key = (perfil.get("gemini_api_key") or "").strip()
+    if not api_key:
+        raise HTTPException(status_code=400, detail="Falta configurar tu API Key de Gemini en Mi Perfil")
+
+    cv_base = (perfil.get("perfil_texto") or "").strip()
+    resumen_perfil = (perfil.get("perfil_texto") or "").strip()
+    cvs_disp = (perfil.get("cvs_disponibles") or "").strip()
+    rubro = (perfil.get("rubro") or "General").strip()
+
+    if not cv_base and not resumen_perfil:
+        raise HTTPException(status_code=400, detail="Pega primero el texto de tu CV base en Mi Perfil / API Key")
+
+    client = genai.Client(api_key=api_key)
+    prompt = f"""Eres un especialista senior en reclutamiento y redacción de CVs ATS para Chile y Latinoamérica (rubro: {rubro}).
+Adapta el CV base del candidato específicamente para esta oferta laboral, usando EXCLUSIVAMENTE hechos reales presentes en su CV base o perfil (nunca inventes experiencia ni certificaciones).
+
+DATOS DEL CANDIDATO:
+- Nombre: {perfil.get("nombre_completo", "")}
+- CVs registrados: {cvs_disp or "No especificados"}
+- Resumen de perfil: {resumen_perfil}
+- Texto completo del CV base:
+{cv_base}
+
+OFERTA OBJETIVO:
+- Cargo: {req.oferta_titulo}
+- Empresa: {req.oferta_empresa}
+- Modalidad: {req.oferta_modalidad}
+- Descripción / Contexto: {req.oferta_descripcion}
+- Puntos a favor detectados: {", ".join(req.puntos_favor)}
+- Alertas a mitigar: {", ".join(req.alertas)}
+
+INSTRUCCIONES DE FORMATO:
+Responde en JSON estricto con esta estructura exacta (en el idioma de la oferta, español por defecto):
+{{
+  "cv_archivo_sugerido": "nombre del archivo de la lista del candidato más adecuado",
+  "resumen_profesional": "Párrafo de 3-4 líneas adaptado al cargo, integrando comunicación, autonomía y foco en detalle dentro de los logros técnicos/funcionales (sin listas separadas de habilidades blandas)",
+  "bullets_experiencia": [
+    "Bullet 1 cuantificado y alineado a las palabras clave de la oferta",
+    "Bullet 2",
+    "Bullet 3",
+    "Bullet 4"
+  ],
+  "habilidades_clave": ["Skill 1", "Skill 2", "Skill 3", "Skill 4", "Skill 5", "Skill 6"],
+  "respuestas_postulacion": [
+    {{
+      "pregunta": "¿Por qué te interesa este cargo y qué valor aportas?",
+      "respuesta": "Respuesta directa, profesional y concisa de 3-4 líneas lista para copiar y pegar"
+    }},
+    {{
+      "pregunta": "Cuéntanos sobre tu experiencia relevante para este rol",
+      "respuesta": "Respuesta concreta conectando los proyectos o experiencia real del candidato con lo que pide la oferta"
+    }}
+  ]
+}}"""
+
+    try:
+        resp = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+            config={"response_mime_type": "application/json"}
+        )
+        import json
+        return json.loads(resp.text)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error generando adaptación con Gemini: {str(e)}")

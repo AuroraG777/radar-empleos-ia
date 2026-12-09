@@ -8,6 +8,7 @@ export interface PerfilUsuario {
   telefono: string;
   rubro: 'ti' | 'contabilidad' | 'general';
   perfil_texto: string;
+  cvs_disponibles?: string;
   renta_liquida_clp: string;
   gemini_api_key: string;
   onboarding_completado: boolean;
@@ -21,6 +22,7 @@ interface OnboardingProps {
     telefono: string;
     rubro: 'ti' | 'contabilidad' | 'general';
     perfil_texto: string;
+  cvs_disponibles?: string;
     renta_liquida_clp: string;
     gemini_api_key: string;
   }) => Promise<void>;
@@ -34,6 +36,7 @@ export function OnboardingForm({ email, nombreInicial, onGuardarPerfil }: Onboar
   const [rubro, setRubro] = useState<'ti' | 'contabilidad' | 'general'>('ti');
   const [renta, setRenta] = useState('');
   const [perfilTexto, setPerfilTexto] = useState('');
+  const [cvsDisponibles, setCvsDisponibles] = useState('fullstack.pdf, qa_datos.pdf, funcional.pdf');
   const [apiKey, setApiKey] = useState('');
 
   const [probandoKey, setProbandoKey] = useState(false);
@@ -79,6 +82,7 @@ export function OnboardingForm({ email, nombreInicial, onGuardarPerfil }: Onboar
         telefono: telefono.trim(),
         rubro,
         perfil_texto: perfilTexto.trim(),
+        cvs_disponibles: cvsDisponibles.trim(),
         renta_liquida_clp: renta.trim(),
         gemini_api_key: apiKey.trim(),
       });
@@ -223,7 +227,23 @@ export function OnboardingForm({ email, nombreInicial, onGuardarPerfil }: Onboar
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Tu experiencia, herramientas y lo que buscas (o excluyes) *
             </label>
-            <textarea
+            <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700">
+              Nombres de tus archivos CV (separados por coma)
+            </label>
+            <input
+              type="text"
+              value={cvsDisponibles}
+              onChange={(e) => setCvsDisponibles(e.target.value)}
+              placeholder="Ej: fullstack.pdf, qa_datos.pdf, funcional.pdf (o cv-contabilidad.pdf)"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            <p className="text-xs text-slate-500">
+              La IA te sugerirá cuál de estos archivos adjuntar en cada oferta.
+            </p>
+          </div>
+
+          <textarea
               required
               rows={5}
               value={perfilTexto}
