@@ -1,3 +1,4 @@
+import re
 from fastapi import UploadFile, File, Form
 from pypdf import PdfReader
 import io
@@ -407,52 +408,52 @@ Responde en JSON estricto con esta estructura exacta (en el idioma de la oferta,
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error generando adaptación con Gemini: {str(e)}")
 
-
 @app.post("/api/subir-cvs")
 async def subir_cvs(
     user_id: str = Form(...),
     archivos: list[UploadFile] = File(...)
 ):
-    if not supabase:
-        raise HTTPException(status_code=500, detail="Supabase no configurado")
-
-    perfil_res = supabase.table("perfiles_usuario").select("*").eq("user_id", user_id).limit(1).execute()
-    perfil_actual = (perfil_res.data[0] if perfil_res and perfil_res.data else {})
-    cvs_contenido = dict(perfil_actual.get("cvs_contenido") or {})
-
-    subidos = []
-    for archivo in archivos:
-        if not archivo.filename or not archivo.filename.lower().endswith(".pdf"):
-            continue
-        contenido_bytes = await archivo.read()
-        reader = PdfReader(io.BytesIO(contenido_bytes))
-        texto_paginas = [page.extract_text() or "" for page in reader.pages]
-        texto_limpio = "\n".join(texto_paginas).strip()
-
-        nombre_archivo = archivo.filename.strip()
-        cvs_contenido[nombre_archivo] = texto_limpio
-        subidos.append(nombre_archivo)
-
-        # Guardar copia del PDF en Supabase Storage
-        try:
-            ruta_storage = f"{user_id}/{nombre_archivo}"
-            supabase.storage.from_("cvs").upload(
-                path=ruta_storage,
-                file=contenido_bytes,
-                file_options={"content-type": "application/pdf", "upsert": "true"}
-            )
-        except Exception:
-            pass
-
-    if not subidos:
-        raise HTTPException(status_code=400, detail="Selecciona al menos un archivo .pdf válido")
-
-    lista_nombres = ", ".join(cvs_contenido.keys())
-    texto_combinado = "\n\n---\n\n".join(
-        [f"=== CV: {nombre} ===\n{txt}" for nombre, txt in cvs_contenido.items()]
-    )
-
     try:
+        if not supabase:
+            raise HTTPException(status_code=500, detail="Supabase no configurado en Render")
+
+        perfil_res = supabase.table("perfiles_usuario").select("*").eq("user_id", user_id).limit(1).execute()
+        filas = getattr(perfil_res, "data", None) or []
+        perfil_actual = filas[0] if filas else {}
+        cvs_contenido = dict(perfil_actual.get("cvs_contenido") or {})
+
+        subidos = []
+        for archivo in archivos:
+            if not archivo.filename or not archivo.filename.lower().endswith(".pdf"):
+                continue
+            contenido_bytes = await archivo.read()
+            reader = PdfReader(io.BytesIO(contenido_bytes))
+            texto_paginas = [page.extract_text() or "" for page in reader.pages]
+            texto_limpio = "\n".join(texto_paginas).strip()
+
+            nombre_archivo = archivo.filename.strip()
+            cvs_contenido[nombre_archivo] = texto_limpio
+            subidos.append(nombre_archivo)
+
+            # Normalizar nombre solo para la ruta de Storage (sin tildes, em-dash ni &)
+            nombre_seguro = re.sub(r'[^a-zA-Z0-9._-]', '_', nombre_archivo)
+            try:
+                supabase.storage.from_("cvs").upload(
+                    path=f"{user_id}/{nombre_seguro}",
+                    file=contenido_bytes,
+                    file_options={"content-type": "application/pdf", "upsert": "true"}
+                )
+            except Exception:
+                pass
+
+        if not subidos:
+            raise HTTPException(status_code=400, detail="Selecciona al menos un archivo .pdf válido")
+
+        lista_nombres = ", ".join(cvs_contenido.keys())
+        texto_combinado = "\n\n---\n\n".join(
+            [f"=== CV: {nombre} ===\n{txt}" for nombre, txt in cvs_contenido.items()]
+        )
+
         datos_cv = {
             "cvs_disponibles": lista_nombres,
             "cvs_contenido": cvs_contenido,
@@ -463,11 +464,14 @@ async def subir_cvs(
         else:
             datos_cv["user_id"] = user_id
             supabase.table("perfiles_usuario").insert(datos_cv).execute()
-    except Exception as db_err:
-        raise HTTPException(status_code=500, detail=f"Error guardando en Supabase: {str(db_err)}")
 
-    return {
-        "ok": True,
-        "archivos": list(cvs_contenido.keys()),
-        "mensaje": f"Se procesaron {len(subidos)} PDF(s) correctamente"
-    }
+        return {
+            "ok": True,
+            "archivos": list(cvs_contenido.keys()),
+            "mensaje": f"Se procesaron {len(subidos)} PDF(s) correctamente"
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Detalle backend: {type(e).__name__}: {str(e)}")
+
