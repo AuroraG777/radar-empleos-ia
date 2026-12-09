@@ -340,10 +340,10 @@ class AdaptarCVRequest(BaseModel):
 
 @app.post("/api/adaptar-cv")
 async def adaptar_cv(req: AdaptarCVRequest):
-    if not supabase:
+    if not supabase_admin:
         raise HTTPException(status_code=500, detail="Supabase no configurado")
 
-    perfil_res = supabase.table("perfiles_usuario").select("*").eq("user_id", req.user_id).single().execute()
+    perfil_res = supabase_admin.table("perfiles_usuario").select("*").eq("user_id", req.user_id).single().execute()
     perfil = perfil_res.data
     if not perfil:
         raise HTTPException(status_code=404, detail="Perfil de usuario no encontrado")
@@ -420,10 +420,10 @@ async def subir_cvs(
     archivos: list[UploadFile] = File(...)
 ):
     try:
-        if not supabase:
+        if not supabase_admin:
             raise HTTPException(status_code=500, detail="Supabase no configurado en Render")
 
-        perfil_res = supabase.table("perfiles_usuario").select("*").eq("user_id", user_id).limit(1).execute()
+        perfil_res = supabase_admin.table("perfiles_usuario").select("*").eq("user_id", user_id).limit(1).execute()
         filas = getattr(perfil_res, "data", None) or []
         perfil_actual = filas[0] if filas else {}
         cvs_contenido = dict(perfil_actual.get("cvs_contenido") or {})
@@ -444,7 +444,7 @@ async def subir_cvs(
             # Normalizar nombre solo para la ruta de Storage (sin tildes, em-dash ni &)
             nombre_seguro = re.sub(r'[^a-zA-Z0-9._-]', '_', nombre_archivo)
             try:
-                supabase.storage.from_("cvs").upload(
+                supabase_admin.storage.from_("cvs").upload(
                     path=f"{user_id}/{nombre_seguro}",
                     file=contenido_bytes,
                     file_options={"content-type": "application/pdf", "upsert": "true"}
@@ -466,10 +466,10 @@ async def subir_cvs(
             "perfil_texto": texto_combinado[:18000]
         }
         if perfil_actual:
-            supabase.table("perfiles_usuario").update(datos_cv).eq("user_id", user_id).execute()
+            supabase_admin.table("perfiles_usuario").update(datos_cv).eq("user_id", user_id).execute()
         else:
             datos_cv["user_id"] = user_id
-            supabase.table("perfiles_usuario").insert(datos_cv).execute()
+            supabase_admin.table("perfiles_usuario").insert(datos_cv).execute()
 
         return {
             "ok": True,
