@@ -104,7 +104,6 @@ export function App() {
     const payload = {
       user_id: session.user.id,
       email: session.user.email || '',
-      'correo electrónico': session.user.email || '',
       ...datos,
       onboarding_completado: true,
       updated_at: new Date().toISOString(),

@@ -477,7 +477,7 @@ async def subir_cvs(
                 except Exception:
                     correo_usuario = f"{user_id}@usuario.local"
             datos_cv["user_id"] = user_id
-            datos_cv["correo electrónico"] = correo_usuario
+            datos_cv["email"] = correo_usuario
             supabase_admin.table("perfiles_usuario").insert(datos_cv).execute()
 
         return {
