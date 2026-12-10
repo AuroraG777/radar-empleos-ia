@@ -18,6 +18,7 @@ export interface PerfilUsuario {
 interface OnboardingProps {
   email: string;
   nombreInicial: string;
+  perfilInicial?: PerfilUsuario | null;
   onGuardarPerfil: (datos: {
     nombre_completo: string;
     telefono: string;
@@ -31,13 +32,13 @@ interface OnboardingProps {
 
 const API_URL = ("https://radar-empleos-api.onrender.com/api"?.trim() || "https://radar-empleos-api.onrender.com/api") || 'http://127.0.0.1:8000/api';
 
-export function OnboardingForm({ email, nombreInicial, onGuardarPerfil }: OnboardingProps) {
-  const [nombre, setNombre] = useState(nombreInicial);
-  const [telefono, setTelefono] = useState('');
-  const [rubro, setRubro] = useState<'ti' | 'contabilidad' | 'general'>('ti');
-  const [renta, setRenta] = useState('');
-  const [perfilTexto, setPerfilTexto] = useState('');
-  const [cvsDisponibles, setCvsDisponibles] = useState('');
+export function OnboardingForm({ email, nombreInicial, perfilInicial, onGuardarPerfil }: OnboardingProps) {
+  const [nombre, setNombre] = useState(perfilInicial?.nombre_completo || nombreInicial);
+  const [telefono, setTelefono] = useState(perfilInicial?.telefono || '');
+  const [rubro, setRubro] = useState<'ti' | 'contabilidad' | 'general'>(perfilInicial?.rubro || 'ti');
+  const [renta, setRenta] = useState(perfilInicial?.renta_liquida_clp || '');
+  const [perfilTexto, setPerfilTexto] = useState(perfilInicial?.perfil_texto || '');
+  const [cvsDisponibles, setCvsDisponibles] = useState(perfilInicial?.cvs_disponibles || '');
   const [subiendoPdf, setSubiendoPdf] = useState(false);
   const [mensajePdf, setMensajePdf] = useState<string | null>(null);
 
@@ -73,7 +74,7 @@ export function OnboardingForm({ email, nombreInicial, onGuardarPerfil }: Onboar
       setSubiendoPdf(false);
     }
   }
-  const [apiKey, setApiKey] = useState('');
+  const [apiKey, setApiKey] = useState(perfilInicial?.gemini_api_key || '');
 
   const [probandoKey, setProbandoKey] = useState(false);
   const [keyValida, setKeyValida] = useState<boolean | null>(null);
