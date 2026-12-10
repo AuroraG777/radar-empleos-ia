@@ -417,6 +417,7 @@ Responde en JSON estricto con esta estructura exacta (en el idioma de la oferta,
 @app.post("/api/subir-cvs")
 async def subir_cvs(
     user_id: str = Form(...),
+    email: str = Form(""),
     archivos: list[UploadFile] = File(...)
 ):
     try:
@@ -468,7 +469,15 @@ async def subir_cvs(
         if perfil_actual:
             supabase_admin.table("perfiles_usuario").update(datos_cv).eq("user_id", user_id).execute()
         else:
+            correo_usuario = email.strip()
+            if not correo_usuario:
+                try:
+                    u_info = supabase_admin.auth.admin.get_user_by_id(user_id)
+                    correo_usuario = getattr(getattr(u_info, "user", None), "email", "") or f"{user_id}@usuario.local"
+                except Exception:
+                    correo_usuario = f"{user_id}@usuario.local"
             datos_cv["user_id"] = user_id
+            datos_cv["correo electrónico"] = correo_usuario
             supabase_admin.table("perfiles_usuario").insert(datos_cv).execute()
 
         return {

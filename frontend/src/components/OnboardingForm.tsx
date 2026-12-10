@@ -52,6 +52,7 @@ export function OnboardingForm({ email, nombreInicial, onGuardarPerfil }: Onboar
 
       const formData = new FormData();
       formData.append('user_id', uid);
+      if (email) formData.append('email', email);
       Array.from(files).forEach((file) => formData.append('archivos', file));
 
       const res = await fetch(`${API_URL}/subir-cvs`, {
